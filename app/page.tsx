@@ -1,15 +1,20 @@
 'use client';
 
-import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { BottomBar } from "@/web-components/BottomBarComponent";
-import { Message } from "@/web-components/Message";
+import { BottomBar } from "@/app/web-components/BottomBarComponent";
+import { Message } from "@/app/web-components/Message";
+import { ChatResponse, sendMessageToAgent } from "./api/chat/chatService";
 
 type MessageType = {
   id: string;
   text: string;
   sender: 'user' | 'ai';
   timestamp: Date;
+  mode?: 'RAG' | 'DIRECT' | 'WEB';
+  sources?: Array<{
+    content: string;
+    metadata: Record<string, any>;
+  }>;
 };
 
 export default function Home() {
@@ -20,19 +25,20 @@ export default function Home() {
   const messagesEndRef = useRef<HTMLDivElement>(null); //Esto para facilitar autoscroll
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-  
-
   //Función encargada de enviar el comando
   const sendCommand = async() => {
     if (!currentCommand.trim()) return; // No enviar mensajes vacíos
 
-    console.log("Comando enviado");
+    //Extraemos la pregunta
+    const userQuestion = currentCommand.trim();
+
     const userMessage: MessageType = {
       id: Date.now().toString(),
-      text: currentCommand.trim(),
+      text: userQuestion,
       sender: "user",
       timestamp: new Date(),
     }
+
 
     //A la hora de enviar un comando, nosotros hacemos un append a nuestra lista de comandos
     setMessages((prevCommands) => [...prevCommands, userMessage]);
@@ -40,6 +46,40 @@ export default function Home() {
     setIsLoading(true);
 
     //TODO Llamado al API del agente
+    try {
+      //Usamos nuestro archivo chatService.ts para el servicio de comunicación
+      const response: ChatResponse = await sendMessageToAgent(userQuestion);
+      console.log("Respuesta recibida:");
+      console.log("Modo utilizado:", response.mode);
+      console.log("Fuentes:", response.sources?.length || 0);
+
+      //Creamos el mensaje de IA con modo y fuentes en caso de tenerlas
+      const IA_response : MessageType = {
+        id: (Date.now() + 1).toString(),
+        text: response.answer,  //Data.answer contiene la respuesta
+        sender: "ai",
+        timestamp: new Date(),
+        mode: response.mode,
+        sources: response.sources
+      };
+      setMessages((prev) => [...prev, IA_response]);
+
+    } catch (error) {
+      console.error("Error con la comunicación con la API");
+
+      //Extraemos mensaje de error
+      const errorMessage: MessageType = {
+        id: (Date.now() + 1).toString(),
+        text: "Lo siento, hubo un error al procesar tu pregunta. Por favor, verifica que el servidor backend esté corriendo en http://localhost:8000",
+        sender: "ai",
+        timestamp: new Date(),
+        mode: "DIRECT"
+      };
+
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   //Manejamos el caso de autoscroll a moverse al final de los mensajes al cambiarse el área de mensajes
@@ -74,6 +114,8 @@ export default function Home() {
                 sender={message.sender}
                 index={index}
                 timestamp={message.timestamp}
+                mode={message.mode}
+                sources={message.sources}
               />
             ))}
 
