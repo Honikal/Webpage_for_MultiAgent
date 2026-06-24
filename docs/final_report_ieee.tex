@@ -1,0 +1,232 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{float}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{url}
+
+\lstdefinelanguage{Python}{
+    keywords={def, return, class, if, elif, else, for, while, try, except, finally, with, as, import, from, in, is, and, or, not, True, False, None, self},
+    keywordstyle=\color{blue}\bfseries,
+    comment=[l]{\#},
+    commentstyle=\color{green!50!black}\ttfamily,
+    stringstyle=\color{red}\ttfamily,
+    morestring=[b]',
+    morestring=[b]"
+}
+\lstset{language=Python,basicstyle=\ttfamily\small,numbers=left,numberstyle=\tiny\color{gray},frame=single,breaklines=true,showstringspaces=false}
+
+\begin{document}
+
+\title{Tarea 04-05: Sistema Multi-Agente con RAG, A2A, MCP, Memoria y Observabilidad}
+
+\author{
+\IEEEauthorblockN{Ángel Jiménez\IEEEauthorrefmark{1}, Emmanuel Matamoros\IEEEauthorrefmark{2}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Ingeniería en Computación, ITCR, Cartago, Costa Rica\\ Email: 436942@estudiantec.cr \\ Carnet: 2021436942}
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Ingeniería en Computación, ITCR, Cartago, Costa Rica\\ Email: emmajose1703@estudiantec.cr \\ Carnet: 2021040420}
+}
+
+\maketitle
+
+\begin{abstract}
+Este informe presenta la versión final de un sistema multi-agente para responder preguntas sobre los apuntes del curso de Inteligencia Artificial. La solución integra Retrieval-Augmented Generation (RAG), orquestación de agentes, contratos de comunicación inspirados en A2A, memoria temporal e histórica, búsqueda web controlada, un agente transaccional conectado a un servidor MCP, una base de datos relacional ficticia en Docker y mecanismos de trazabilidad. Además, se documentan las correcciones realizadas a partir de la primera entrega, la comparación experimental entre dos configuraciones RAG y las pruebas realizadas sobre los principales flujos del sistema.
+\end{abstract}
+
+\section{Introducción}
+Los modelos de lenguaje de gran escala permiten generar respuestas en lenguaje natural, pero pueden producir información no fundamentada cuando se les consulta sobre contenido específico no presente en su entrenamiento. Para reducir este problema, se implementó una arquitectura basada en RAG, donde el modelo responde utilizando fragmentos recuperados desde los apuntes del curso. En la segunda entrega, el prototipo inicial fue ampliado hacia un sistema multi-agente completo, agregando memoria, herramientas externas controladas, MCP Server, base transaccional ficticia, trazas y una interfaz web de demostración.
+
+\section{Correcciones realizadas a partir de la primera entrega}
+Durante la revisión de la primera entrega se identificaron problemas relacionados con el uso excesivo del LLM directo, fallas de extracción de texto, poca trazabilidad de decisiones y falta de control sobre la búsqueda web. Para corregirlos se realizaron los siguientes cambios:
+
+\begin{itemize}
+    \item Se limitó el modelo mediante temperatura cero y un máximo de tokens configurado por variable de entorno.
+    \item Se mejoró la limpieza de texto extraído desde PDF mediante normalización Unicode, eliminación de caracteres invisibles, unión de palabras cortadas por guiones y reducción de ruido.
+    \item Se fortaleció el router del orquestador para elegir RAG cuando la pregunta menciona apuntes, clases, semanas, autores o contenido académico.
+    \item Se agregaron trazas internas que muestran decisión del orquestador, documentos recuperados, herramientas utilizadas y resultados de agentes.
+    \item Se restringió Web Search para que solo pueda activarse si el usuario solicita explícitamente buscar en internet, web o Google.
+    \item Se agregó recuperación literal en el RAG para nombres propios, fechas y datos puntuales, por ejemplo consultas como ``¿Qué día apuntó Emmanuel Matamoros?''.
+\end{itemize}
+
+\section{Descripción general de la arquitectura}
+El sistema está organizado en módulos Python y se comunica con el frontend mediante una API REST en FastAPI. El flujo general es:
+
+\begin{verbatim}
+Usuario -> Frontend Next.js -> FastAPI /ask
+        -> Orquestador -> Agente especializado
+        -> Herramientas -> Respuesta + trazas
+\end{verbatim}
+
+Los componentes principales son:
+\begin{itemize}
+    \item \textbf{Frontend:} interfaz en Next.js y TypeScript.
+    \item \textbf{API Backend:} endpoint \texttt{/ask} para recibir preguntas.
+    \item \textbf{Orquestador:} decide entre RAG, Web, Transaccional, Memoria, Resumen o Directo.
+    \item \textbf{RAG:} consulta apuntes del curso en ChromaDB.
+    \item \textbf{MCP Server:} expone herramientas controladas para datos transaccionales ficticios.
+    \item \textbf{Memoria:} guarda interacciones y resúmenes en SQLite.
+    \item \textbf{Observabilidad:} trazas internas, logs persistentes y soporte opcional para Langfuse.
+\end{itemize}
+
+\section{Diseño de agentes y responsabilidades}
+La arquitectura final incorpora agentes especializados coordinados por el orquestador. Para documentar la comunicación entre agentes se definieron contratos formales en el archivo \texttt{src/agent\_contracts.py}. Cada contrato incluye nombre, descripción, rol, habilidades, herramientas permitidas, entradas, salidas y restricciones.
+
+\begin{table}[H]
+\centering
+\caption{Agentes implementados}
+\begin{tabular}{|l|p{5.4cm}|}
+\hline
+\textbf{Agente} & \textbf{Responsabilidad} \\
+\hline
+OrchestratorAgent & Clasifica la pregunta y selecciona el agente adecuado. \\
+\hline
+NotesRAGAgent & Recupera fragmentos desde apuntes y responde con base documental. \\
+\hline
+WebSearchAgent & Realiza búsqueda web solo bajo solicitud explícita. \\
+\hline
+SummarizerAgent & Resume sesiones o historial de conversación. \\
+\hline
+TransactionAgent & Consulta transacciones ficticias mediante herramientas MCP controladas. \\
+\hline
+MemoryAgent & Consulta memoria temporal e histórica persistente. \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Orquestación y comunicación entre agentes}
+El orquestador utiliza un modelo de lenguaje para clasificar la consulta en una ruta de ejecución. Las rutas posibles son \texttt{RAG}, \texttt{WEB}, \texttt{TRANSACTION}, \texttt{MEMORY}, \texttt{SUMMARY} y \texttt{DIRECT}. La regla más importante del router es que Web Search no se activa si el usuario no solicita explícitamente información externa.
+
+Cada decisión genera una traza con la pregunta, la ruta elegida y el contrato del agente seleccionado. Además, cada llamada se registra en una base SQLite de auditoría mediante \texttt{src/audit\_log.py}. Esto permite revisar qué herramienta participó, con qué justificación, cuál fue el resultado y en qué sesión ocurrió.
+
+\section{Diseño del RAG y comparación de segmentación}
+Los apuntes del curso se almacenan como PDF y se procesan con los siguientes pasos:
+
+\begin{enumerate}
+    \item Extracción textual desde PDF.
+    \item Limpieza y normalización del texto.
+    \item Segmentación en fragmentos.
+    \item Generación de embeddings con \texttt{sentence-transformers/all-MiniLM-L6-v2}.
+    \item Almacenamiento en ChromaDB.
+    \item Recuperación semántica y recuperación literal para nombres propios.
+\end{enumerate}
+
+Para cumplir la comparación experimental se definieron dos estrategias:
+
+\begin{table}[H]
+\centering
+\caption{Configuraciones RAG comparadas}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Estrategia} & \textbf{Chunk size} & \textbf{Overlap} \\
+\hline
+A & 700 & 100 \\
+\hline
+B & 1200 & 200 \\
+\hline
+\end{tabular}
+\end{table}
+
+La estrategia A utiliza fragmentos más pequeños, lo cual puede mejorar precisión en preguntas puntuales. La estrategia B usa fragmentos más grandes y mayor solapamiento, lo cual puede preservar más contexto para preguntas de comparación. La comparación se ejecuta mediante \texttt{src/rag\_evaluation.py}, generando el archivo \texttt{evaluation/rag\_comparison.csv}.
+
+\section{Diseño del MCP Server}
+El sistema incluye un servidor MCP ubicado en \texttt{src/mcp\_server/server.py}. Este servidor no expone ejecución SQL libre. En su lugar, ofrece herramientas controladas:
+
+\begin{itemize}
+    \item \texttt{mcp\_get\_transaction\_by\_id(transaction\_id, justification)}
+    \item \texttt{mcp\_search\_transactions(filters, justification, limit)}
+    \item \texttt{mcp\_get\_customer\_risk\_summary(customer\_id, justification)}
+    \item \texttt{mcp\_get\_recent\_flagged\_transactions(days, justification)}
+    \item \texttt{mcp\_create\_fraud\_case(transaction\_id, reason, severity, justification)}
+\end{itemize}
+
+La base transaccional se ejecuta con Docker Compose y PostgreSQL. Los archivos principales son \texttt{docker-compose.yml}, \texttt{db/schema.sql} y \texttt{db/seed.sql}. La base contiene clientes ficticios, cuentas ficticias, transacciones ficticias y casos de fraude o revisión.
+
+\section{Reglas de seguridad y acceso}
+El agente transaccional y las funciones de base de datos aplican reglas de seguridad para evitar exposición indebida de información sensible:
+
+\begin{itemize}
+    \item Toda llamada requiere justificación.
+    \item No existe una herramienta de ejecución SQL libre.
+    \item Los números de cuenta se anonimizan mostrando solo los últimos cuatro dígitos.
+    \item No se permiten consultas masivas sin filtros.
+    \item Los resultados se limitan en cantidad.
+    \item No se modifican transacciones existentes.
+    \item Crear un caso de fraude agrega un registro nuevo sin alterar la transacción original.
+\end{itemize}
+
+\section{Memoria temporal e histórica}
+La memoria se implementó en SQLite mediante \texttt{src/memory.py}. La memoria temporal se obtiene recuperando las últimas interacciones de una sesión específica. La memoria histórica persistente se obtiene consultando interacciones guardadas previamente en disco. Esto permite responder preguntas como:
+
+\begin{itemize}
+    \item ¿Qué pregunté anteriormente sobre descenso?
+    \item Resume las preguntas realizadas en esta sesión.
+    \item Compara esta pregunta con una pregunta anterior.
+\end{itemize}
+
+Además, el agente resumidor puede generar resúmenes de sesión utilizando las últimas interacciones registradas.
+
+\section{Observabilidad}
+La observabilidad se cubre mediante tres mecanismos complementarios:
+
+\begin{enumerate}
+    \item \textbf{Trazas internas:} cada respuesta devuelve decisión del orquestador, agente usado, documentos recuperados, herramientas y resultados.
+    \item \textbf{Auditoría persistente:} las llamadas a herramientas se guardan en SQLite mediante \texttt{tool\_call\_logs}.
+    \item \textbf{Langfuse opcional:} el módulo \texttt{src/observability.py} permite configurar \texttt{CallbackHandler} para registrar llamadas del modelo y flujo LangChain/LangGraph cuando las claves estén disponibles.
+\end{enumerate}
+
+La API expone \texttt{/audit-logs} para inspeccionar registros locales y \texttt{/agent-contracts} para revisar contratos de agentes.
+
+\section{Interfaz web}
+La interfaz web fue desarrollada en Next.js con TypeScript y Tailwind CSS. El frontend se comunica con el backend mediante el endpoint \texttt{POST /ask}. La respuesta del backend incluye no solo la respuesta generada, sino también la ruta seleccionada, trazas, documentos recuperados, herramientas usadas, memoria recuperada y resultados MCP cuando corresponda.
+
+\section{Evaluación experimental}
+Se preparó un conjunto de pruebas en \texttt{evaluation/test\_questions.csv}. El conjunto incluye:
+
+\begin{itemize}
+    \item 10 preguntas factuales sobre apuntes.
+    \item 5 preguntas de comparación entre temas.
+    \item 5 preguntas conversacionales o de seguimiento.
+    \item 5 preguntas fuera del alcance de los apuntes.
+    \item 5 preguntas que requieren búsqueda web explícita.
+    \item 5 preguntas sobre transacciones ficticias.
+\end{itemize}
+
+Las métricas utilizadas para evaluar RAG incluyen documentos recuperados, uso de búsqueda literal, latencia aproximada y revisión manual de si la respuesta fue fundamentada correctamente. Para rutas de orquestación se compara la ruta esperada contra la ruta seleccionada por el orquestador.
+
+\section{Análisis de errores}
+Los principales errores observados se relacionan con tres puntos. Primero, la extracción de texto desde PDF puede generar caracteres corruptos o palabras incompletas, lo cual afecta los embeddings. Segundo, la búsqueda semántica puede fallar con nombres propios o datos puntuales; por ello se añadió búsqueda literal. Tercero, el router puede clasificar preguntas generales como directas aunque exista información parcial en los apuntes; para reducirlo se ajustó la regla de preferir RAG cuando exista duda entre RAG y DIRECT.
+
+\section{Instrucciones de ejecución}
+Para ejecutar el sistema:
+
+\begin{verbatim}
+pip install -r requirements.txt
+cp .env.example .env
+python -m src.build_index
+docker compose up -d
+python -m src.mcp_server.server
+uvicorn src.api:app --reload --port 8000
+\end{verbatim}
+
+Para evaluar las dos configuraciones RAG:
+
+\begin{verbatim}
+python -m src.rag_evaluation
+\end{verbatim}
+
+\section{Conclusiones}
+La segunda entrega permitió evolucionar el prototipo inicial hacia un sistema multi-agente más completo y trazable. El uso de RAG redujo la dependencia del conocimiento general del modelo y permitió fundamentar respuestas en los apuntes del curso. La incorporación de contratos de agentes, memoria, Web Search controlado, MCP Server y auditoría fortaleció la arquitectura y facilitó explicar qué agente participó en cada consulta y por qué. Finalmente, la comparación entre configuraciones RAG evidencia que la estrategia de segmentación influye directamente en la calidad de recuperación, especialmente en preguntas puntuales y preguntas de comparación.
+
+\begin{thebibliography}{00}
+\bibitem{rag} P. Lewis et al., ``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,'' 2020.
+\bibitem{langchain} LangChain, ``LangChain Documentation,'' 2026.
+\bibitem{langgraph} LangGraph, ``LangGraph Documentation,'' 2026.
+\bibitem{chroma} Chroma, ``ChromaDB Documentation,'' 2026.
+\bibitem{langfuse} Langfuse, ``Langfuse Documentation,'' 2026.
+\bibitem{mcp} Model Context Protocol, ``MCP Documentation,'' 2026.
+\end{thebibliography}
+
+\end{document}

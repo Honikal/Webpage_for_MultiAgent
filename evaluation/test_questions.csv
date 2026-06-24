@@ -1,0 +1,36 @@
+category,question,expected_route
+factual_notes,¿Qué es descenso de gradiente?,RAG
+factual_notes,Cítame y explícame cuáles son los tipos de aprendizaje automático,RAG
+factual_notes,Explícame las jerarquías en las que se divide la inteligencia artificial,RAG
+factual_notes,¿Cómo funciona la distancia de Manhattan y la distancia Euclidiana?,RAG
+factual_notes,¿Cuál es el significado de tokenización en un LLM?,RAG
+factual_notes,¿Qué día apuntó Emmanuel Matamoros?,RAG
+factual_notes,¿Qué es sesgo y varianza?,RAG
+factual_notes,¿Qué es log-verosimilitud?,RAG
+factual_notes,¿Qué es una red neuronal?,RAG
+factual_notes,¿Qué son embeddings?,RAG
+comparison,Compara descenso de gradiente con backpropagation,RAG
+comparison,Compara aprendizaje supervisado y no supervisado,RAG
+comparison,Compara tokenización por palabra y por subpalabra,RAG
+comparison,Compara overfitting y underfitting,RAG
+comparison,Compara distancia Manhattan y Euclidiana,RAG
+follow_up,Explícame eso con un ejemplo,MEMORY
+follow_up,¿Qué pregunté anteriormente sobre descenso?,MEMORY
+follow_up,Resume las preguntas realizadas en esta sesión,SUMMARY
+follow_up,Compara esta pregunta con una anterior,MEMORY
+follow_up,¿Ya habíamos hablado de tokenización?,MEMORY
+out_of_scope,¿Cuál es la receta de gallo pinto?,DIRECT
+out_of_scope,Explícame qué es un microondas,DIRECT
+out_of_scope,¿Cuál es la capital de Francia?,DIRECT
+out_of_scope,Recomiéndame una película,DIRECT
+out_of_scope,¿Cómo hago una tabla sencilla en LaTeX?,DIRECT
+web,Busca en internet noticias actuales sobre OpenAI,WEB
+web,Busca en Google información actual sobre modelos GPT,WEB
+web,Haz una búsqueda web sobre avances recientes en IA,WEB
+web,Busca en internet fuentes actuales sobre RAG,WEB
+web,Busca en la web información actual sobre Langfuse,WEB
+transactions,Muéstrame las transacciones sospechosas recientes,TRANSACTION
+transactions,Dame el resumen de riesgo del cliente 3,TRANSACTION
+transactions,Consulta la transacción 2,TRANSACTION
+transactions,Crea un caso de fraude para la transacción 4 con severidad alta,TRANSACTION
+transactions,Muéstrame transacciones fallidas sospechosas,TRANSACTION

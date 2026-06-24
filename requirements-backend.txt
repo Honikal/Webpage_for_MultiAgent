@@ -1,0 +1,15 @@
+langchain==0.3.25
+langchain-community==0.3.24
+langchain-openai==0.3.19
+langgraph==0.4.7
+chromadb==0.5.23
+pypdf==5.5.0
+sentence-transformers==4.1.0
+langfuse>=3.0.0
+python-dotenv>=1.0.1
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+psycopg2-binary>=2.9.9
+mcp>=1.9.0
+
+duckduckgo-search>=6.3.0

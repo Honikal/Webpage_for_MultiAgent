@@ -10,11 +10,16 @@ type MessageType = {
   text: string;
   sender: 'user' | 'ai';
   timestamp: Date;
-  mode?: 'RAG' | 'DIRECT' | 'WEB';
+  mode?: 'RAG' | 'DIRECT' | 'WEB' | 'TRANSACTION' | 'MEMORY' | 'SUMMARY';
   sources?: Array<{
     content: string;
     metadata: Record<string, any>;
   }>;
+  retrieved_docs?: Array<{ file_name: string; page: string | number; content_preview: string }>;
+  traces?: Array<Record<string, any>>;
+  tools_used?: string[];
+  memory_context?: any[];
+  mcp_results?: Record<string, any> | null;
 };
 
 export default function Home() {
@@ -60,7 +65,12 @@ export default function Home() {
         sender: "ai",
         timestamp: new Date(),
         mode: response.mode,
-        sources: response.sources
+        sources: response.sources,
+        retrieved_docs: response.retrieved_docs,
+        traces: response.traces,
+        tools_used: response.tools_used,
+        memory_context: response.memory_context,
+        mcp_results: response.mcp_results
       };
       setMessages((prev) => [...prev, IA_response]);
 
@@ -116,6 +126,11 @@ export default function Home() {
                 timestamp={message.timestamp}
                 mode={message.mode}
                 sources={message.sources}
+                retrieved_docs={message.retrieved_docs}
+                traces={message.traces}
+                tools_used={message.tools_used}
+                memory_context={message.memory_context}
+                mcp_results={message.mcp_results}
               />
             ))}
 

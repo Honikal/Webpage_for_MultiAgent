@@ -1,50 +1,66 @@
+export interface Source {
+  content: string;
+  metadata: Record<string, any>;
+}
+
+export interface RetrievedDoc {
+  file_name: string;
+  page: string | number;
+  content_preview: string;
+}
+
+export interface TraceItem {
+  step?: string;
+  message?: string;
+  decision?: string;
+  [key: string]: any;
+}
+
 export interface ChatResponse {
-    answer: string;
-    sources: Array<{
-        content: string,
-        metadata: Record<string, any>;
-    }>;
-    sucess: boolean;
-    mode: 'RAG' | 'DIRECT' | 'WEB';
+  answer: string;
+  route: 'RAG' | 'DIRECT' | 'WEB' | 'TRANSACTION' | 'MEMORY' | 'SUMMARY';
+  mode: 'RAG' | 'DIRECT' | 'WEB' | 'TRANSACTION' | 'MEMORY' | 'SUMMARY';
+  sources: Source[];
+  retrieved_docs: RetrievedDoc[];
+  traces: TraceItem[];
+  tools_used: string[];
+  memory_context: any[];
+  mcp_results?: Record<string, any> | null;
+  session_id?: string;
+  success: boolean;
 }
 
 export async function sendMessageToAgent(question: string): Promise<ChatResponse> {
-    try {
-      //Hacemos llamada a nuestro API
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          question: question,
-        }),
-      });
-      
-      //Checamos el caso de la respuesta
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Error al obtener respuesta');
-      }
+  const response = await fetch('/api/chat', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      question,
+      session_id: 'web-session',
+    }),
+  });
 
-      //Extraemos los datos o respuesta (Objeto JSON formado por atributos [answer, sources, sucess])
-      const data = await response.json();
-      console.log(`Intento observar la lista de sources: ${data.sources}`);
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.error || 'Error al obtener respuesta');
+  }
 
-      //Determinamos el caso que esté utilizando RAG basado en la cantidad de recursos usados
-      const hasSources = data.sources && data.sources.length > 0;
-      console.log(`Tiene recursos: ${hasSources}`);
+  const data = await response.json();
+  const route = data.route || data.mode || (data.sources?.length ? 'RAG' : 'DIRECT');
 
-      //Acá vamos a retornar un objeto tipo ChatResponse
-      return {
-        answer: data.answer,
-        sources: data.sources || [],
-        sucess: data.sucess || true,
-        mode: hasSources ? 'RAG' : 'DIRECT'
-      }
-    } catch (error) {
-      console.error("Error con la comunicación con la API");
-      throw error;
-    } 
+  return {
+    answer: data.answer,
+    route,
+    mode: route,
+    sources: data.sources || [],
+    retrieved_docs: data.retrieved_docs || [],
+    traces: data.traces || [],
+    tools_used: data.tools_used || [],
+    memory_context: data.memory_context || [],
+    mcp_results: data.mcp_results || null,
+    session_id: data.session_id,
+    success: data.success ?? true,
+  };
 }
-
