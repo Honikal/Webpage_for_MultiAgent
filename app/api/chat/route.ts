@@ -21,7 +21,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         question,
         session_id: session_id || 'web-session',
-        use_langfuse: false,
+        use_langfuse: true,
       }),
     });
 

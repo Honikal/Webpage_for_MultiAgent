@@ -17,6 +17,7 @@ from src.agent_contracts import list_contracts
 from src.audit_log import get_recent_tool_calls, init_audit_db
 from src.main import load_app
 from src.memory import init_memory_db, save_interaction
+from src.observability import configure_langfuse, record_langfuse_trace
 
 
 class AskRequest(BaseModel):
@@ -73,7 +74,9 @@ def audit_logs(session_id: str | None = None, limit: int = 20):
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     session_id = request.session_id or settings.default_session_id
-    _vector_db, _llm, orchestrator, _callbacks = load_app(request.use_langfuse)
+    langfuse_requested = request.use_langfuse or settings.langfuse_enabled
+    langfuse_ready = configure_langfuse(settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_host)
+    _vector_db, _llm, orchestrator, _callbacks = load_app(langfuse_requested and langfuse_ready)
 
     initial_state = {
         "question": request.question,
@@ -94,6 +97,15 @@ def ask(request: AskRequest):
         route=result.get("route", ""),
         tools_used=result.get("tools_used", []),
     )
+
+    if langfuse_requested and langfuse_ready:
+        record_langfuse_trace(
+            name="assistant-question",
+            session_id=session_id,
+            question=request.question,
+            result=result,
+            metadata={"endpoint": "/ask", "source": "FastAPI"},
+        )
 
     return AskResponse(
         answer=result.get("answer", ""),

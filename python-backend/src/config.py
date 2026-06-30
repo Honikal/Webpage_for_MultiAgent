@@ -35,7 +35,7 @@ class Settings:
     vector_db_dir: str = _abs_path(os.getenv("VECTOR_DB_DIR"), "python-backend/vector_db_clean")
     embedding_model_name: str = os.getenv(
         "EMBEDDING_MODEL_NAME",
-        "sentence-transformers/all-MiniLM-L6-v2",
+        "local-keyword-search",
     )
     llm_model: str = os.getenv("LLM_MODEL", "gpt-4o-mini")
     temperature: float = float(os.getenv("LLM_TEMPERATURE", "0"))
@@ -61,6 +61,7 @@ class Settings:
 
     rag_a_vector_db_dir: str = _abs_path(os.getenv("RAG_A_VECTOR_DB_DIR"), "python-backend/vector_db_rag_a")
     rag_b_vector_db_dir: str = _abs_path(os.getenv("RAG_B_VECTOR_DB_DIR"), "python-backend/vector_db_rag_b")
+    langfuse_enabled: bool = os.getenv("LANGFUSE_ENABLED", "true").lower() in {"1", "true", "yes", "on"}
 
 
 settings = Settings()
