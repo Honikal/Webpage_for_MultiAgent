@@ -26,8 +26,18 @@ export async function POST(request: Request) {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Failed to get response from AI');
+      const contentType = response.headers.get("content-type");
+
+      let errorMessage = "Failed to get response from AI";
+
+      if (contentType && contentType.includes("application/json")) {
+        const error = await response.json();
+        errorMessage = error.detail || errorMessage;
+      } else {
+        errorMessage = await response.text();
+      }
+
+      throw new Error(errorMessage);
     }
 
     const data = await response.json();
